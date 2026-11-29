@@ -59,6 +59,7 @@ button.buy{background:var(--tag);color:#1c1f24}
 <section>
   <h2>Znajdź pojazd</h2>
   <form id="f"><input type="search" id="q" placeholder="np. Ford Fiesta" aria-label="Model pojazdu" autocomplete="off" enterkeyhint="search"><button>Szukaj</button></form>
+  <button type="button" id="gen" style="margin-top:8px;width:100%">Wygeneruj auto (AI)</button>
   <div class="status" id="st" role="status">Wpisz markę i model albo wgraj własne zdjęcie.</div>
   <div class="thumbs" id="th"></div>
   <label class="btn ghost" style="margin-top:6px">Wgraj własne zdjęcie<input type="file" id="up" accept="image/*" hidden></label>
@@ -72,6 +73,7 @@ button.buy{background:var(--tag);color:#1c1f24}
 <section>
   <h2>Dodaj modyfikację</h2>
   <div class="chips" id="chips"></div>
+  <div class="acts"><button id="aifit">Wpasuj części w auto (AI)</button><label class="btn ghost"><input type="checkbox" id="ov" checked style="margin-right:8px">Nakładki</label></div>
 </section>
 
 <section id="edit" hidden>
@@ -128,6 +130,35 @@ $('#f').addEventListener('submit',async e=>{
 });
 function setImg(src){car.src=src}
 $('#up').onchange=e=>{const f=e.target.files[0];if(f){setImg(URL.createObjectURL(f));$('#st').textContent='Użyto własnego zdjęcia.';if(!model){model=$('#q').value.trim();renderList()}}};
+
+// generator obrazów AI (Pollinations – bez klucza; zmień adres AI, jeśli usługa się zmieni)
+const AI='https://image.pollinations.ai/prompt/';
+let seed=0,base='';
+function aiImg(prompt,msg){
+  $('#st').textContent=msg;$('#th').innerHTML='';
+  const url=AI+encodeURIComponent(prompt)+'?width=1024&height=640&nologo=true&seed='+seed;
+  const t=new Image();
+  t.onload=()=>{setImg(url);$('#st').textContent='Gotowe. Nie pasuje? Wygeneruj ponownie.'};
+  t.onerror=()=>{$('#st').textContent='Generator AI nie odpowiada. Spróbuj za chwilę albo użyj zdjęcia z wyszukiwarki.'};
+  t.src=url;
+}
+$('#gen').onclick=()=>{
+  const q=$('#q').value.trim();
+  if(!q){$('#st').textContent='Wpisz model, np. Ford Fiesta MK7 niebieski.';return}
+  model=q;seed=Math.floor(Math.random()*1e6);
+  base=q+', side profile view, whole car, photorealistic studio photo, plain light background';
+  parts.forEach(p=>p.el.remove());parts=[];select(null);renderList();
+  aiImg(base,'Generuję auto… może to potrwać do ok. 30 s.');
+};
+$('#aifit').onclick=()=>{
+  if(!base){$('#st').textContent='Najpierw wygeneruj auto przyciskiem „Wygeneruj auto (AI)".';return}
+  if(!parts.length){$('#st').textContent='Dodaj przynajmniej jedną część.';return}
+  const kws=[...new Set(parts.map(p=>PARTS[p.type].kw))];
+  showOv(false);
+  aiImg(base+', fitted with aftermarket '+kws.join(', '),'Wpasowuję części w auto…');
+};
+function showOv(on){$('#ov').checked=on;parts.forEach(p=>p.el.style.display=on?'':'none')}
+$('#ov').onchange=e=>showOv(e.target.checked);
 
 // część: dodawanie / rysowanie
 function mount(p){
